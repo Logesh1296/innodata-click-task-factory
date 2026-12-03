@@ -1,0 +1,9 @@
+.venv/
+repo/
+worktrees/
+trials/
+runs/
+jobs/
+reports/
+__pycache__/
+*.py[cod]
