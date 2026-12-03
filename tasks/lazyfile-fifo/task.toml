@@ -1,0 +1,38 @@
+schema_version = "1.4"
+artifacts = ["/workspace/click"]
+
+[task]
+name = "local/lazyfile-fifo"
+version = "1.0.0"
+description = "Prevent eager opening of named pipes in Click LazyFile."
+keywords = []
+
+[[task.authors]]
+name = "Logesh"
+
+[metadata]
+author_name = "unknown"
+author_email = "unknown"
+difficulty = "unknown"
+category = "software_engineering"
+tags = []
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "separate"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]
