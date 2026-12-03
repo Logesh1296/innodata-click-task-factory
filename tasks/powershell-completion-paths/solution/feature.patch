@@ -1,0 +1,95 @@
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..dad9a49 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -513,6 +513,75 @@ class FishComplete(ShellComplete):
+         return f"{item.type},{item.value}"
+ 
+ 
++def _split_powershell_args(string: str) -> list[str]:
++    """Split PowerShell command text using PowerShell quoting rules."""
++    args: list[str] = []
++    token: list[str] = []
++    quote: str | None = None
++    token_started = False
++    i = 0
++
++    while i < len(string):
++        char = string[i]
++
++        if quote == "'":
++            if char == "'":
++                if i + 1 < len(string) and string[i + 1] == "'":
++                    token.append("'")
++                    i += 2
++                    continue
++                quote = None
++            else:
++                token.append(char)
++            i += 1
++            continue
++
++        if quote == '"':
++            if char == "`" and i + 1 < len(string):
++                token.append(string[i + 1])
++                i += 2
++                continue
++            if char == '"':
++                quote = None
++            else:
++                token.append(char)
++            i += 1
++            continue
++
++        if char.isspace():
++            if token_started:
++                args.append("".join(token))
++                token = []
++                token_started = False
++            i += 1
++            continue
++
++        if char == "`":
++            token_started = True
++            if i + 1 < len(string):
++                token.append(string[i + 1])
++                i += 2
++            else:
++                token.append(char)
++                i += 1
++            continue
++
++        if char in ("'", '"'):
++            quote = char
++            token_started = True
++            i += 1
++            continue
++
++        token.append(char)
++        token_started = True
++        i += 1
++
++    if token_started:
++        args.append("".join(token))
++
++    return args
++
++
+ class PowerShellComplete(ShellComplete):
+     """Shell completion for PowerShell (Windows PowerShell 5.1+ and pwsh 7+).
+ 
+@@ -522,8 +591,13 @@ class PowerShellComplete(ShellComplete):
+     name: t.ClassVar[str] = "powershell"
+     source_template: t.ClassVar[str] = _SOURCE_POWERSHELL
+ 
++    def source_vars(self) -> _SourceVarsDict:
++        vars = super().source_vars()
++        vars["prog_name"] = "'" + self.prog_name.replace("'", "''") + "'"
++        return vars
++
+     def get_completion_args(self) -> tuple[list[str], str]:
+-        cwords = split_arg_string(os.environ["COMP_WORDS"])
++        cwords = _split_powershell_args(os.environ["COMP_WORDS"])
+         cword = int(os.environ["COMP_CWORD"])
+         args = cwords[1:cword]
+ 
