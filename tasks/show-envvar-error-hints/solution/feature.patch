@@ -1,0 +1,61 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..a3f2c12 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3253,12 +3253,14 @@ class Option(Parameter):
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+         result = super().get_error_hint(ctx)
+-        if self.show_envvar and self.envvar:
+-            envvars = [self.envvar] if isinstance(self.envvar, str) else self.envvar
+-            # An environment variable is allowed to feature a space or a comma on all
+-            # platforms, hence the quotes around each.
+-            var_str = ", ".join(f"'{var}'" for var in envvars)
+-            result += f" (env var: {var_str})"
++        if self.show_envvar:
++            envvar = self._get_envvar(ctx)
++            if envvar:
++                envvars = [envvar] if isinstance(envvar, str) else envvar
++                # Environment variables may contain spaces or commas on all platforms,
++                # so quote each name.
++                var_str = ", ".join(f"'{var}'" for var in envvars)
++                result += f" (env var: {var_str})"
+         return result
+ 
+     def _parse_decls(
+@@ -3420,18 +3422,27 @@ class Option(Parameter):
+ 
+         return self.get_help_spec(ctx), help
+ 
++    def _get_envvar(
++        self, ctx: Context | None
++    ) -> str | cabc.Sequence[str] | None:
++        envvar = self.envvar
++
++        if (
++            not envvar
++            and ctx is not None
++            and self.allow_from_autoenv
++            and ctx.auto_envvar_prefix is not None
++            and self.name
++        ):
++            envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
++
++        return envvar
++
+     def get_help_extra(self, ctx: Context) -> types.OptionHelpExtra:
+         extra: types.OptionHelpExtra = {}
+ 
+         if self.show_envvar:
+-            envvar = self.envvar
+-
+-            if not envvar and (
+-                self.allow_from_autoenv
+-                and ctx.auto_envvar_prefix is not None
+-                and self.name
+-            ):
+-                envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
++            envvar = self._get_envvar(ctx)
+ 
+             if envvar:
+                 if isinstance(envvar, str):
