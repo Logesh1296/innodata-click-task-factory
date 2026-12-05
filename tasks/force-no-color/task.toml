@@ -1,0 +1,38 @@
+schema_version = "1.4"
+artifacts = ["/workspace/click"]
+
+[task]
+name = "local/force-no-color"
+version = "1.0.0"
+description = "Support FORCE_COLOR and NO_COLOR environment variables in Click."
+keywords = []
+
+[[task.authors]]
+name = "Logesh"
+
+[metadata]
+author_name = "unknown"
+author_email = "unknown"
+difficulty = "unknown"
+category = "software_engineering"
+tags = []
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "separate"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]
