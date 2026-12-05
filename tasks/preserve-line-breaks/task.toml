@@ -1,0 +1,38 @@
+schema_version = "1.4"
+artifacts = ["/workspace/click"]
+
+[task]
+name = "local/preserve-line-breaks"
+version = "1.0.0"
+description = "Preserve intentional line breaks in Click help text while wrapping each source line to the available width."
+keywords = ["click", "formatting", "help"]
+
+[[task.authors]]
+name = "Logesh"
+
+[metadata]
+author_name = "unknown"
+author_email = "unknown"
+difficulty = "medium"
+category = "software_engineering"
+tags = ["python", "cli", "formatting"]
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "separate"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]

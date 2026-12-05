@@ -1,0 +1,90 @@
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..c467bff 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -34,6 +34,7 @@ def wrap_text(
+     initial_indent: str = "",
+     subsequent_indent: str = "",
+     preserve_paragraphs: bool = False,
++    preserve_line_breaks: bool = False,
+ ) -> str:
+     """A helper function that intelligently wraps text.  By default, it
+     assumes that it operates on a single paragraph of text but if the
+@@ -52,6 +53,9 @@ def wrap_text(
+                               each consecutive line.
+     :param preserve_paragraphs: if this flag is set then the wrapping will
+                                 intelligently handle paragraphs.
++    :param preserve_line_breaks: if this flag is set then line breaks
++                                  within paragraphs are preserved, while
++                                  each line is still wrapped.
+ 
+     .. versionchanged:: 8.4.0
+         Width is measured in visible characters. ANSI escape sequences in
+@@ -80,6 +84,8 @@ def wrap_text(
+             return
+         if buf[0].strip() == "\b":
+             p.append((indent or 0, True, "\n".join(buf[1:])))
++        elif preserve_line_breaks:
++            p.append((indent or 0, False, "\n".join(buf)))
+         else:
+             p.append((indent or 0, False, " ".join(buf)))
+         del buf[:]
+@@ -101,6 +107,17 @@ def wrap_text(
+         with wrapper.extra_indent(" " * indent):
+             if raw:
+                 rv.append(wrapper.indent_only(text))
++            elif preserve_line_breaks:
++                wrapped_lines = []
++                for idx, line in enumerate(text.splitlines()):
++                    original_indent = wrapper.initial_indent
++                    if idx:
++                        wrapper.initial_indent = wrapper.subsequent_indent
++                    try:
++                        wrapped_lines.append(wrapper.fill(line))
++                    finally:
++                        wrapper.initial_indent = original_indent
++                rv.append("\n".join(wrapped_lines))
+             else:
+                 rv.append(wrapper.fill(text))
+ 
+@@ -114,6 +131,9 @@ class HelpFormatter:
+ 
+     At present, it always writes into memory.
+ 
++    Subclasses can set :attr:`preserve_line_breaks` to ``True`` to preserve
++    source line breaks within paragraphs while still wrapping each line.
++
+     :param indent_increment: the additional increment for each level.
+     :param width: the width for the text.  This defaults to the terminal
+                   width clamped to a maximum of 78.
+@@ -123,6 +143,8 @@ class HelpFormatter:
+     width: int
+     current_indent: int
+     buffer: list[str]
++    preserve_line_breaks: bool = False
++    """Whether to preserve source line breaks within paragraphs."""
+ 
+     def __init__(
+         self,
+@@ -222,6 +244,7 @@ class HelpFormatter:
+                 initial_indent=indent,
+                 subsequent_indent=indent,
+                 preserve_paragraphs=True,
++                preserve_line_breaks=self.preserve_line_breaks,
+             )
+         )
+         self.write("\n")
+@@ -259,7 +282,12 @@ class HelpFormatter:
+                 self.write(" " * (first_col + self.current_indent))
+ 
+             text_width = max(self.width - first_col - 2, 10)
+-            wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)
++            wrapped_text = wrap_text(
++                second,
++                text_width,
++                preserve_paragraphs=True,
++                preserve_line_breaks=self.preserve_line_breaks,
++            )
+             lines = wrapped_text.splitlines()
+ 
+             if lines:
