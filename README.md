@@ -1,6 +1,6 @@
 # Click Task Factory
 
-Build a Harbor task from a feature specification and the pinned Pallets Click 8.5.1 commit. Each specification supplies a human-authored contract, acceptance tests, and reference patch. The factory generates the package, runs the tests on the original source, applies the patch in a temporary copy, and reruns the tests. Package generation and verification use zero model tokens.
+Build a Harbor task from a feature specification and the pinned Pallets Click 8.5.1 commit. Each specification supplies a human-authored contract, acceptance tests, and reference patch. The factory generates the package, runs the tests on the original source, applies the patch in a temporary copy, and reruns the tests.
 
 ## Reproduce a task
 
