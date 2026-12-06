@@ -66,6 +66,8 @@ root = ET.parse(sys.argv[1])
 if not root.findall(".//failure") or root.findall(".//error"):
     sys.exit("Baseline must have failed tests and zero test errors")
 PY
+    # Isolate patch paths from any enclosing factory checkout.
+    git init -q .
     git apply --check "$pkg/solution/feature.patch"
     git apply "$pkg/solution/feature.patch"
     "$python_bin" "${args[@]}"
