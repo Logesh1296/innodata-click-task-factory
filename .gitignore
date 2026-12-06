@@ -7,3 +7,5 @@ jobs/
 reports/
 __pycache__/
 *.py[cod]
+
+generated/

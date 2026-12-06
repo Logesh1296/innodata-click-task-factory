@@ -1,0 +1,89 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..03bafd0 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -878,8 +878,11 @@ class Context:
+         .. versionchanged:: 3.2
+             A new context is created, and missing arguments use default values.
+         """
++        invoked_command = None
++
+         if isinstance(callback, Command):
+             other_cmd = callback
++            invoked_command = other_cmd
+ 
+             if other_cmd.callback is None:
+                 raise TypeError(
+@@ -908,6 +911,11 @@ class Context:
+             ctx = self
+ 
+         with augment_usage_errors(self), ctx:
++            if invoked_command is not None:
++                return invoked_command._invoke_with_hooks(
++                    ctx, lambda: callback(*args, **kwargs)
++                )
++
+             return callback(*args, **kwargs)
+ 
+     def forward(self, cmd: Command, /, *args: t.Any, **kwargs: t.Any) -> t.Any:
+@@ -1077,6 +1085,27 @@ class Command:
+         self.hidden = hidden
+         self.deprecated = deprecated
+ 
++        self._before_invoke_callbacks: list[
++            t.Callable[[Context], t.Any]
++        ] = []
++        self._after_invoke_callbacks: list[
++            t.Callable[[Context, t.Any], t.Any]
++        ] = []
++
++    def before_invoke(
++        self, f: t.Callable[[Context], t.Any]
++    ) -> t.Callable[[Context], t.Any]:
++        """Register a callback to run before command invocation."""
++        self._before_invoke_callbacks.append(f)
++        return f
++
++    def after_invoke(
++        self, f: t.Callable[[Context, t.Any], t.Any]
++    ) -> t.Callable[[Context, t.Any], t.Any]:
++        """Register a callback to run after successful command invocation."""
++        self._after_invoke_callbacks.append(f)
++        return f
++
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         return {
+             "name": self.name,
+@@ -1397,6 +1426,20 @@ class Command:
+         ctx._opt_prefixes.update(parser._opt_prefixes)
+         return args
+ 
++    def _invoke_with_hooks(
++        self, ctx: Context, invoke_callback: t.Callable[[], t.Any]
++    ) -> t.Any:
++        """Invoke a command callback surrounded by its lifecycle hooks."""
++        for before_callback in self._before_invoke_callbacks:
++            before_callback(ctx)
++
++        result = invoke_callback()
++
++        for after_callback in self._after_invoke_callbacks:
++            after_callback(ctx, result)
++
++        return result
++
+     def invoke(self, ctx: Context) -> t.Any:
+         """Given a context, this invokes the attached callback (if it exists)
+         in the right way.
+@@ -1411,7 +1454,10 @@ class Command:
+             echo(style(message, fg="red"), err=True)
+ 
+         if self.callback is not None:
+-            return ctx.invoke(self.callback, **ctx.params)
++            command_callback = self.callback
++            return self._invoke_with_hooks(
++                ctx, lambda: ctx.invoke(command_callback, **ctx.params)
++            )
+ 
+     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+         """Return a list of completions for the incomplete value. Looks

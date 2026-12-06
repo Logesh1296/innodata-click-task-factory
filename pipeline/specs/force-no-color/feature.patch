@@ -1,0 +1,26 @@
+diff --git a/src/click/globals.py b/src/click/globals.py
+index a2f9172..3fce993 100644
+--- a/src/click/globals.py
++++ b/src/click/globals.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import os
+ import typing as t
+ from threading import local
+ 
+@@ -61,7 +62,13 @@ def resolve_color_default(color: bool | None = None) -> bool | None:
+ 
+     ctx = get_current_context(silent=True)
+ 
+-    if ctx is not None:
++    if ctx is not None and ctx.color is not None:
+         return ctx.color
+ 
++    if os.environ.get("NO_COLOR"):
++        return False
++
++    if os.environ.get("FORCE_COLOR"):
++        return True
++
+     return None

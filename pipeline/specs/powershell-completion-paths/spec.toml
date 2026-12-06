@@ -1,0 +1,1 @@
+description = "Fix Windows path parsing and executable quoting in Click PowerShell shell completion."

@@ -1,0 +1,32 @@
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 617ff5e..7abe628 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -3,6 +3,7 @@ from __future__ import annotations
+ import collections.abc as cabc
+ import os
+ import re
++import stat
+ import sys
+ import typing as t
+ from functools import update_wrapper
+@@ -135,10 +136,15 @@ class _LazyFile:
+             self._f, self.should_close = open_stream(filename, mode, encoding, errors)
+         else:
+             if "r" in mode:
+-                # Open and close the file in case we're opening it for
+-                # reading so that we can catch at least some errors in
+-                # some cases early.
+-                open(filename, mode).close()
++                try:
++                    is_fifo = stat.S_ISFIFO(os.stat(filename).st_mode)
++                except OSError:
++                    is_fifo = False
++
++                if not is_fifo:
++                    # Open and close regular files early to catch errors.
++                    # Opening a FIFO here can interfere with its writer.
++                    open(filename, mode).close()
+             self._f = None
+             self.should_close = True
+ 

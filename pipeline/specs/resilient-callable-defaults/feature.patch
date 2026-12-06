@@ -1,0 +1,47 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..4d6afb2 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -251,9 +251,8 @@ class Context:
+                               add some safety mapping on the right.
+     :param resilient_parsing: if this flag is enabled then Click will
+                               parse without any interactivity or callback
+-                              invocation.  Default values will also be
+-                              ignored.  This is useful for implementing
+-                              things such as completion support.
++                              invocation. Callable defaults are skipped during
++                              parsing, for example when completing shell input.
+     :param allow_extra_args: if this is set to `True` then extra arguments
+                              at the end will not raise an error and will be
+                              kept on the context.  The default is to inherit
+@@ -783,7 +782,7 @@ class Context:
+ 
+     @t.overload
+     def lookup_default(
+-        self, name: str, call: t.Literal[False] = ...
++        self, name: str, call: bool = ...
+     ) -> t.Any | t.Callable[[], t.Any] | None: ...
+ 
+     def lookup_default(self, name: str, call: bool = True) -> t.Any | None:
+@@ -2545,7 +2544,11 @@ class Parameter(ABC):
+                 source = ParameterSource.ENVIRONMENT
+ 
+         if value is UNSET:
+-            default_map_value = ctx.lookup_default(self.name)
++            default_map_value = ctx.lookup_default(
++                self.name, call=not ctx.resilient_parsing
++            )
++            if ctx.resilient_parsing and callable(default_map_value):
++                return UNSET, ParameterSource.DEFAULT_MAP
+             if default_map_value is not None or ctx._default_map_has(self.name):
+                 value = default_map_value
+                 source = ParameterSource.DEFAULT_MAP
+@@ -2556,6 +2559,8 @@ class Parameter(ABC):
+                     value = self.type.split_envvar_value(value)
+ 
+         if value is UNSET:
++            if ctx.resilient_parsing and callable(self.default):
++                return UNSET, ParameterSource.DEFAULT
+             default_value = self.get_default(ctx)
+             if default_value is not UNSET:
+                 value = default_value

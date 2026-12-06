@@ -1,0 +1,1 @@
+description = "Add native before-invocation and after-invocation lifecycle hooks to Click commands."

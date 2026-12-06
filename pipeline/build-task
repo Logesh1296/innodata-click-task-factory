@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+slug=${1:-}
+if [[ ! $slug =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ! -f "$root/pipeline/specs/$slug/spec.toml" ]]; then
+    echo "Usage: ./pipeline/build-task SLUG [NEW_OUTPUT_DIRECTORY]" >&2
+    find "$root/pipeline/specs" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort >&2
+    exit 2
+fi
+spec="$root/pipeline/specs/$slug"
+template="$root/pipeline/templates"
+out=$(realpath -m "${2:-$root/generated/$slug}")
+[[ ! -e $out && ! -L $out ]] || { echo "Output already exists: $out" >&2; exit 1; }
+mkdir -p "$(dirname "$out")"
+stage=$(mktemp -d "$(dirname "$out")/.build-XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+pkg="$stage/package"
+mkdir -p "$pkg"/{environment/click,tests,solution}
+pin=cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+if [[ -n ${CLICK_REPO:-} ]]; then
+    repo="$CLICK_REPO"
+else
+    repo="$stage/click.git"
+    git init --bare -q "$repo"
+    git -C "$repo" fetch --quiet --depth=1 https://github.com/pallets/click.git "$pin"
+fi
+git -C "$repo" archive "$pin" | tar -x -C "$pkg/environment/click"
+cp "$spec/instruction.md" "$pkg/"
+cp "$spec/feature.patch" "$pkg/solution/"
+cp "$spec/test_outputs.py" "$pkg/tests/"
+install -m 755 "$template/solve.sh" "$pkg/solution/solve.sh"
+install -m 755 "$template/test.sh" "$pkg/tests/test.sh"
+cp "$template/environment.Dockerfile" "$pkg/environment/Dockerfile"
+cp "$template/tests.Dockerfile" "$pkg/tests/Dockerfile"
+python3 - "$template/task.toml" "$spec/spec.toml" "$slug" "$pkg/task.toml" <<'PY'
+import json, sys, tomllib
+from pathlib import Path
+
+template, spec, slug, output = sys.argv[1:]
+description = tomllib.loads(Path(spec).read_text())["description"]
+manifest = Path(template).read_text().replace("__SLUG__", slug)
+Path(output).write_text(manifest.replace("__DESCRIPTION__", json.dumps(description)))
+PY
+
+python_bin=${PYTEST_PYTHON:-}
+if [[ -z $python_bin ]]; then
+    python3 -m venv "$stage/venv"
+    python_bin="$stage/venv/bin/python"
+    "$python_bin" -m pip install -q pytest==8.4.1 click==8.5.1
+fi
+python_bin=$(realpath -s "$(command -v "$python_bin")")
+cp -a "$pkg/environment/click" "$stage/verification"
+(
+    cd "$stage/verification"
+    export PYTHONPATH="$PWD/src" PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+    args=(-m pytest -q --tb=line -p no:cacheprovider "$pkg/tests/test_outputs.py")
+    status=0
+    "$python_bin" "${args[@]}" --junitxml="$stage/baseline.xml" || status=$?
+    [[ $status == 1 ]] || { echo "Expected baseline assertion failures, got status $status" >&2; exit 1; }
+    "$python_bin" - "$stage/baseline.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+root = ET.parse(sys.argv[1])
+if not root.findall(".//failure") or root.findall(".//error"):
+    sys.exit("Baseline must have failed tests and zero test errors")
+PY
+    git apply --check "$pkg/solution/feature.patch"
+    git apply "$pkg/solution/feature.patch"
+    "$python_bin" "${args[@]}"
+)
+if command -v harbor >/dev/null; then harbor lint "$pkg"; fi
+mv -T --no-clobber "$pkg" "$out"
+[[ ! -d $pkg ]] || { echo "Another build created $out" >&2; exit 1; }
+echo "Verified Harbor package: $out"
